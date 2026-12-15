@@ -1,275 +1,192 @@
-import { useEffect, useState, useMemo, useCallback } from "react"
-import { fetchMovieDetail, fetchDramaDetail, imgUrl } from "../lib/tmdb"
-import { useParams, useLocation } from "react-router-dom"
+import { useEffect, useState } from "react"
+import { Link, useLocation, useParams } from "react-router-dom"
+import { ArrowLeftIcon } from "@heroicons/react/24/outline"
+import { fetchDramaDetail, fetchMovieDetail, imgUrl } from "../lib/tmdb"
 
-const MOVIE_SOURCES = [
-    { label: "Server 1", url: (id) => `https://1embed.cc/embed/movie/${id}` },
-    { label: "Server 2", url: (id) => `https://vidsrc.to/embed/movie/${id}` },
-    { label: "Server 3", url: (id) => `https://www.vidking.net/embed/movie/${id}` },
+const SOURCES = [
+  {
+    label: "Server 1",
+    movie: (id) => `https://1embed.cc/embed/movie/${id}`,
+    tv: (id, season, episode) => `https://1embed.cc/embed/tv/${id}/${season}/${episode}`,
+  },
+  {
+    label: "Server 2",
+    movie: (id) => `https://vidsrc.to/embed/movie/${id}`,
+    tv: (id, season, episode) => `https://vidsrc.to/embed/tv/${id}/${season}/${episode}`,
+  },
+  {
+    label: "Server 3",
+    movie: (id) => `https://www.vidking.net/embed/movie/${id}`,
+    tv: (id, season, episode) => `https://www.vidking.net/embed/tv/${id}/${season}/${episode}`,
+  },
 ]
 
-const DRAMA_SOURCES = [
-    { label: "Server 1", url: (id, s, e) => `https://1embed.cc/embed/tv/${id}/${s}/${e}` },
-    { label: "Server 2", url: (id, s, e) => `https://vidsrc.to/embed/tv/${id}/${s}/${e}` },
-    { label: "Server 3", url: (id, s, e) => `https://www.vidking.net/embed/tv/${id}/${s}/${e}` },
-]
+const choiceClass = (active) => `choice-pop choice-focus min-w-11 px-4 py-2 text-sm rounded-full border transition-[background-color,border-color,color,transform] duration-200 ease-out ${active
+  ? "bg-white/20 border-white/35 text-white font-semibold"
+  : "bg-white/6 border-white/12 text-[var(--muted)] hover:text-[var(--text)] hover:border-white/25"
+}`
 
 function StreamingPage() {
-    const { id } = useParams()
-    const location = useLocation()
-    const isMovie = location.pathname.includes("streamingmovie")
+  const { id } = useParams()
+  const location = useLocation()
+  const isMovie = location.pathname.includes("streamingmovie")
+  const [loaded, setLoaded] = useState({ id: null, isMovie: null, data: null, error: false })
+  const { data, error: detailError } = loaded
+  const currentLoaded = loaded.id === id && loaded.isMovie === isMovie
+  const [activeSource, setActiveSource] = useState(0)
+  const [season, setSeason] = useState(1)
+  const [episode, setEpisode] = useState(1)
 
-    const [data, setData] = useState(null)
-    const [activeSource, setActiveSource] = useState(0)
-    const [season, setSeason] = useState(1)
-    const [episode, setEpisode] = useState(1)
+  useEffect(() => {
+    let cancelled = false
+    const fetchDetail = isMovie ? fetchMovieDetail : fetchDramaDetail
+    fetchDetail(id).then((result) => {
+      if (cancelled) return
+      setLoaded({ id, isMovie, data: result ?? null, error: !result })
+    }).catch(() => {
+      if (!cancelled) setLoaded({ id, isMovie, data: null, error: true })
+    })
 
-    useEffect(() => {
-        // Reset state on route change before fetching
-        setData(null)
-        setActiveSource(0)
-        setSeason(1)
-        setEpisode(1)
+    return () => { cancelled = true }
+  }, [id, isMovie])
 
-        async function load() {
-            const fn = isMovie ? fetchMovieDetail : fetchDramaDetail
-            const result = await fn(id)
-            if (result) setData(result)
-        }
-        load()
-    }, [id, isMovie])
+  const seasons = isMovie ? [] : (data?.seasons?.filter((item) => item.season_number > 0) ?? [])
+  const activeSeason = seasons.find((item) => item.season_number === season)
+  const episodeCount = activeSeason?.episode_count ?? 1
+  const title = isMovie ? data?.title : data?.name
+  const year = (isMovie ? data?.release_date : data?.first_air_date)?.slice(0, 4)
 
-    const sources = isMovie ? MOVIE_SOURCES : DRAMA_SOURCES
-
-    // ---- Memoized derived data ----
-    const seasons = useMemo(() =>
-        !isMovie ? (data?.seasons?.filter(s => s.season_number > 0) ?? []) : [],
-        [isMovie, data]
-    )
-    const activeSeason = useMemo(() =>
-        seasons.find(s => s.season_number === season),
-        [seasons, season]
-    )
-    const episodeCount = activeSeason?.episode_count ?? 1
-
-    const handleSeasonChange = useCallback((s) => {
-        setSeason(s)
-        setEpisode(1)
-    }, [])
-
-    if (!data) {
-        return (
-            <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
-                <div className="text-zinc-500 text-sm animate-pulse">Loading...</div>
-            </div>
-        )
-    }
-
-    const title = isMovie ? data.title : data.name
-    const year = isMovie ? data.release_date?.slice(0, 4) : data.first_air_date?.slice(0, 4)
-
+  if (!currentLoaded || !data) {
     return (
-        <div className="min-h-screen bg-zinc-950">
-
-            {/* Backdrop — use w1280 instead of original for ~70% size saving */}
-            <div className="relative w-full h-[55vh] overflow-hidden">
-                <img
-                    src={imgUrl(data.backdrop_path, 'w1280')}
-                    alt={title}
-                    width="1280"
-                    height="720"
-                    fetchpriority="high"
-                    className="absolute inset-0 w-full h-full object-cover object-top"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/60 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/80 via-transparent to-transparent" />
-            </div>
-
-            <div className="mx-auto max-w-5xl px-4 sm:px-6 -mt-40 relative z-10 pb-20">
-
-                {/* Poster + Info */}
-                <div className="flex flex-col sm:flex-row gap-6 items-end mb-8">
-                    <div className="shrink-0 w-36 rounded-xl overflow-hidden ring-1 ring-white/10 shadow-2xl">
-                        <img
-                            src={imgUrl(data.poster_path, 'w342')}
-                            alt={title}
-                            width="342"
-                            height="513"
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-auto object-cover"
-                        />
-                    </div>
-                    <div className="flex-1">
-                        <h1 className="text-3xl font-bold text-white mb-1">
-                            {title}
-                            <span className="text-zinc-500 text-xl font-normal ml-2">({year})</span>
-                        </h1>
-                        <p className="text-teal-400 italic text-sm mb-3">{data.tagline}</p>
-
-                        {isMovie ? (
-                            <>
-                                <div className="flex flex-wrap gap-2 mb-4">
-                                    {data.genres?.map(g => (
-                                        <span key={g.id} className="px-2.5 py-0.5 rounded-full text-xs bg-white/10 border border-white/15 text-zinc-300">
-                                            {g.name}
-                                        </span>
-                                    ))}
-                                    <span className="px-2.5 py-0.5 rounded-full text-xs bg-white/10 border border-white/15 text-zinc-300">
-                                        {Math.floor(data.runtime / 60)}h {data.runtime % 60}m
-                                    </span>
-                                    <span className="px-2.5 py-0.5 rounded-full text-xs bg-white/10 border border-white/15 text-zinc-300">
-                                        {data.status}
-                                    </span>
-                                </div>
-                                <div className="flex flex-wrap gap-3">
-                                    {[
-                                        { label: "Score", value: data.vote_average?.toFixed(1) },
-                                        { label: "Votes", value: data.vote_count?.toLocaleString() },
-                                        { label: "Budget", value: `$${(data.budget / 1e6).toFixed(0)}M` },
-                                        { label: "Revenue", value: `$${(data.revenue / 1e6).toFixed(0)}M` },
-                                    ].map(s => (
-                                        <div key={s.label} className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-center">
-                                            <div className="text-white font-bold text-base">{s.value}</div>
-                                            <div className="text-zinc-500 text-xs uppercase tracking-wider">{s.label}</div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </>
-                        ) : (
-                            <>
-                                <div className="flex flex-wrap gap-2 mb-4">
-                                    {data.genres?.map(g => (
-                                        <span key={g.id} className="px-2.5 py-0.5 rounded-full text-xs bg-white/10 border border-white/15 text-zinc-300">
-                                            {g.name}
-                                        </span>
-                                    ))}
-                                    {data.episode_run_time?.[0] > 0 && (
-                                        <span className="px-2.5 py-0.5 rounded-full text-xs bg-white/10 border border-white/15 text-zinc-300">
-                                            {Math.floor(data.episode_run_time[0] / 60) > 0 ? `${Math.floor(data.episode_run_time[0] / 60)}h ` : ""}
-                                            {data.episode_run_time[0] % 60}m / ep
-                                        </span>
-                                    )}
-                                    <span className="px-2.5 py-0.5 rounded-full text-xs bg-white/10 border border-white/15 text-zinc-300">
-                                        {data.status}
-                                    </span>
-                                </div>
-                                <div className="flex flex-wrap gap-3">
-                                    {[
-                                        { label: "Score", value: data.vote_average?.toFixed(1) },
-                                        { label: "Votes", value: data.vote_count?.toLocaleString() },
-                                        { label: "Seasons", value: data.number_of_seasons },
-                                        { label: "Episodes", value: data.number_of_episodes },
-                                    ].map(s => (
-                                        <div key={s.label} className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-center">
-                                            <div className="text-white font-bold text-base">{s.value}</div>
-                                            <div className="text-zinc-500 text-xs uppercase tracking-wider">{s.label}</div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </>
-                        )}
-                    </div>
-                </div>
-
-                {/* Overview */}
-                <p className="text-zinc-400 text-xs uppercase tracking-widest mb-2">Overview</p>
-                <p className="text-zinc-300 leading-relaxed mb-4">{data.overview}</p>
-                <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm mb-8">
-                    <p><span className="text-zinc-500">Language: </span><span className="text-white uppercase">{data.original_language}</span></p>
-                    <p><span className="text-zinc-500">Countries: </span><span className="text-white">{data.production_countries?.map(c => c.name).join(" · ")}</span></p>
-                    <p><span className="text-zinc-500">Languages: </span><span className="text-white">{data.spoken_languages?.map(l => l.english_name).join(", ")}</span></p>
-                </div>
-
-                <div className="w-full h-px bg-white/5 mb-8" />
-
-                {/* Season selector — drama only */}
-                {!isMovie && seasons.length > 0 && (
-                    <div className="flex items-center gap-3 mb-5 flex-wrap">
-                        <span className="text-zinc-500 text-xs uppercase tracking-widest">Season</span>
-                        {seasons.map(s => (
-                            <button
-                                key={s.season_number}
-                                onClick={() => handleSeasonChange(s.season_number)}
-                                className={`w-9 h-9 rounded-lg text-sm font-medium transition-all duration-200 border ${season === s.season_number
-                                    ? "bg-white text-zinc-950 border-white"
-                                    : "bg-transparent text-zinc-400 border-white/15 hover:text-white hover:border-white/30"
-                                }`}
-                            >
-                                {s.season_number}
-                            </button>
-                        ))}
-                    </div>
-                )}
-
-                {/* Episode selector — drama only */}
-                {!isMovie && (
-                    <div className="flex items-center gap-3 mb-6 flex-wrap">
-                        <span className="text-zinc-500 text-xs uppercase tracking-widest">Episode</span>
-                        <div className="flex flex-wrap gap-1.5">
-                            {Array.from({ length: episodeCount }, (_, i) => i + 1).map(ep => (
-                                <button
-                                    key={ep}
-                                    onClick={() => setEpisode(ep)}
-                                    className={`w-9 h-9 rounded-lg text-sm font-medium transition-all duration-200 border ${episode === ep
-                                        ? "bg-teal-500 text-white border-teal-500"
-                                        : "bg-transparent text-zinc-400 border-white/15 hover:text-white hover:border-white/30"
-                                    }`}
-                                >
-                                    {ep}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* Source switcher */}
-                <div className="flex items-center gap-2 mb-4">
-                    <span className="text-zinc-500 text-xs uppercase tracking-widest mr-2">Source</span>
-                    {sources.map((source, i) => (
-                        <button
-                            key={i}
-                            onClick={() => setActiveSource(i)}
-                            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 border ${activeSource === i
-                                ? "bg-white text-zinc-950 border-white"
-                                : "bg-transparent text-zinc-400 border-white/15 hover:text-white hover:border-white/30"
-                            }`}
-                        >
-                            {source.label}
-                        </button>
-                    ))}
-                </div>
-                <div className="text-zinc-500 text-xs mb-3">bro use some adblocker</div>
-
-                {/* Player */}
-                <iframe
-                    key={isMovie ? activeSource : `${activeSource}-${season}-${episode}`}
-                    src={isMovie
-                        ? MOVIE_SOURCES[activeSource].url(id)
-                        : DRAMA_SOURCES[activeSource].url(id, season, episode)
-                    }
-                    width="100%" height="100%"
-                    allowFullScreen allow="autoplay; encrypted-media"
-                    loading="lazy"
-                    title={title}
-                    style={{ border: "none", aspectRatio: "16/9", borderRadius: "12px" }}
-                />
-
-                {/* Production companies */}
-                <div className="mt-8">
-                    <p className="text-zinc-400 text-xs uppercase tracking-widest mb-3">Production</p>
-                    <div className="flex flex-wrap gap-2">
-                        {data.production_companies?.map(c => (
-                            <span key={c.id} className="px-3 py-1.5 rounded-lg text-xs bg-white/5 border border-white/10 text-zinc-400">
-                                {c.name}
-                            </span>
-                        ))}
-                    </div>
-                </div>
-
-            </div>
-        </div>
+      <main className="catalog-shell min-h-[70vh] flex items-center justify-center px-6">
+        {currentLoaded && detailError ? (
+          <div className="text-center">
+            <h1 className="text-xl font-semibold">This title couldn't be loaded.</h1>
+            <p className="catalog-muted mt-2">Return to the catalogue and try another title.</p>
+            <Link to="/" className="catalog-button-primary mt-5 text-sm">Back to discover</Link>
+          </div>
+        ) : <p className="catalog-muted text-sm" role="status">Loading title details…</p>}
+      </main>
     )
+  }
+
+  const runtime = data.runtime > 0 ? `${Math.floor(data.runtime / 60)}h ${data.runtime % 60}m` : null
+  const facts = [
+    { label: "Year", value: year },
+    { label: "Rating", value: data.vote_average > 0 ? `${data.vote_average.toFixed(1)} / 10` : null },
+    isMovie
+      ? { label: "Runtime", value: runtime }
+      : { label: "Seasons", value: data.number_of_seasons },
+    isMovie
+      ? { label: "Status", value: data.status }
+      : { label: "Episodes", value: data.number_of_episodes },
+  ]
+  const backPath = isMovie ? "/movie" : "/anime"
+  const activeSourceItem = SOURCES[activeSource]
+  const playerSrc = isMovie ? activeSourceItem.movie(id) : activeSourceItem.tv(id, season, episode)
+
+  return (
+    <main className="catalog-shell relative min-h-screen overflow-hidden">
+      <div className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[560px]">
+        <img src={imgUrl(data.backdrop_path || data.poster_path, "w1280")} alt="" width="1280" height="720" className="detail-backdrop h-full w-full object-cover object-top opacity-45" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(7,8,11,.55)_0%,rgba(7,8,11,.35)_45%,var(--bg)_100%)]" />
+      </div>
+      <div className="page-gutter relative mx-auto max-w-[1280px] py-8 sm:py-10">
+        <Link to={backPath} className="inline-flex items-center gap-2 rounded-full bg-white/8 border border-white/15 px-4 py-2 text-sm text-[var(--text)] backdrop-blur-md hover:bg-white/14 transition-colors"><ArrowLeftIcon className="w-4 h-4" aria-hidden="true" /> Back to catalogue</Link>
+        <div className="grid lg:grid-cols-[230px_minmax(0,1fr)] gap-7 lg:gap-9 mt-6">
+          <aside className="hidden lg:block">
+            <img src={imgUrl(data.poster_path, "w342")} alt={title} width="342" height="513" className="w-full max-w-[220px] object-cover rounded-2xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,.55)]" />
+          </aside>
+          <div className="min-w-0">
+            <header className="detail-panel glass-panel grid sm:grid-cols-[112px_minmax(0,1fr)] lg:grid-cols-1 gap-5 rounded-3xl p-5 sm:p-7">
+              <img src={imgUrl(data.poster_path, "w342")} alt={title} width="342" height="513" className="w-28 rounded-xl border border-white/15 lg:hidden object-cover" />
+              <div>
+                <h1 className="catalog-title text-3xl sm:text-5xl">{title}</h1>
+                {data.tagline && <p className="catalog-muted italic mt-2">{data.tagline}</p>}
+                <div className="flex flex-wrap gap-x-5 gap-y-2 mt-4 text-sm">
+                  {data.genres?.map((genre) => <span key={genre.id} className="catalog-muted">{genre.name}</span>)}
+                </div>
+                <div className="flex flex-wrap gap-6 mt-5">
+                  {facts.filter((fact) => fact.value).map((fact) => (
+                    <div key={fact.label}>
+                      <div className="font-semibold tabular-nums text-[var(--text)]">{fact.value}</div>
+                      <div className="catalog-muted text-[11px] uppercase tracking-[.1em]">{fact.label}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </header>
+
+            {data.overview && (
+              <section className="py-6 border-b border-[var(--line)]">
+                <p className="max-w-[68ch] leading-7">{data.overview}</p>
+              </section>
+            )}
+
+            {!isMovie && seasons.length > 0 && (
+              <section className="py-5 border-b border-[var(--line)]">
+                <h2 className="text-sm font-semibold mb-3">Season</h2>
+                <div className="flex flex-wrap gap-2">
+                  {seasons.map((item) => (
+                    <button key={item.season_number} type="button" aria-pressed={season === item.season_number} onClick={() => { setSeason(item.season_number); setEpisode(1) }} className={choiceClass(season === item.season_number)}>
+                      {item.season_number}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {!isMovie && (
+              <section className="py-5 border-b border-[var(--line)]">
+                <h2 className="text-sm font-semibold mb-3">Episode</h2>
+                <div className="flex flex-wrap gap-2">
+                  {Array.from({ length: episodeCount }, (_, index) => index + 1).map((item) => (
+                    <button key={item} type="button" aria-pressed={episode === item} onClick={() => setEpisode(item)} className={choiceClass(episode === item)}>
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section className="py-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 mb-3">
+                <h2 className="text-lg font-semibold">Watch</h2>
+                <div className="flex items-center gap-2" aria-label="Playback source">
+                  {SOURCES.map((source, index) => (
+                    <button key={source.label} type="button" aria-pressed={activeSource === index} onClick={() => setActiveSource(index)} className={choiceClass(activeSource === index)}>
+                      {source.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="catalog-muted text-sm mb-3">If a source doesn't load, choose another.</p>
+              <div className="player-ring glass-panel rounded-3xl p-2">
+                <iframe
+                  key={`${activeSource}-${season}-${episode}`}
+                  src={playerSrc}
+                  title={`${title}${isMovie ? "" : ` · Season ${season}, episode ${episode}`}`}
+                  className="w-full aspect-video rounded-2xl border border-white/10 bg-black"
+                  allowFullScreen
+                  allow="autoplay; encrypted-media"
+                  loading="lazy"
+                />
+              </div>
+            </section>
+
+            {data.production_companies?.length > 0 && (
+              <section className="pt-5 border-t border-[var(--line)]">
+                <h2 className="text-xs uppercase tracking-[.14em] catalog-muted mb-3">Production</h2>
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                  {data.production_companies.map((company) => <span key={company.id}>{company.name}</span>)}
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  )
 }
 
 export default StreamingPage

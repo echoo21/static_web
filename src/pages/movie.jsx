@@ -1,42 +1,19 @@
-import { useMemo } from "react"
-import useFetch from "../hooks/useFetch"
+import CatalogPage from "../components/catalogue"
 import { PopularMovies, TopRatedMovies, UpcomingMovies } from "../axios/movies"
-import MovieCard from "../components/moviecard"
-import ScrollSection from "../components/ScrollSection"
 
-const LIMIT = 20
+const shelves = [
+  { title: "Popular movies", feed: PopularMovies, mediaType: "movie" },
+  { title: "Top rated", feed: TopRatedMovies, mediaType: "movie" },
+  { title: "Upcoming", feed: UpcomingMovies, mediaType: "movie" },
+]
 
 function Movie() {
-  const popularMovies = useFetch(PopularMovies)
-  const topRatedMovies = useFetch(TopRatedMovies)
-  const upcomingMovies = useFetch(UpcomingMovies)
-
-  const popularSlice = useMemo(() => popularMovies.slice(0, LIMIT), [popularMovies])
-  const topSlice = useMemo(() => topRatedMovies.slice(0, LIMIT), [topRatedMovies])
-  const upcomingSlice = useMemo(() => upcomingMovies.slice(0, LIMIT), [upcomingMovies])
-
   return (
-    <div className="min-h-screen bg-zinc-950 px-8 py-10">
-
-      <ScrollSection title="Popular Movies">
-        {popularSlice.map((movie) => (
-          <div key={movie.id} className="shrink-0 w-40"><MovieCard movie={movie} /></div>
-        ))}
-      </ScrollSection>
-
-      <ScrollSection title="Top Rated">
-        {topSlice.map((movie) => (
-          <div key={movie.id} className="shrink-0 w-40"><MovieCard movie={movie} /></div>
-        ))}
-      </ScrollSection>
-
-      <ScrollSection title="Upcoming">
-        {upcomingSlice.map((movie) => (
-          <div key={movie.id} className="shrink-0 w-40"><MovieCard movie={movie} /></div>
-        ))}
-      </ScrollSection>
-
-    </div>
+    <CatalogPage
+      title="Movies"
+      description="Popular releases, highest rated, and what's coming next."
+      shelves={shelves}
+    />
   )
 }
 
