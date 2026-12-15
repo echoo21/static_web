@@ -2,8 +2,9 @@ import { Combobox, ComboboxButton, ComboboxInput, ComboboxOption, ComboboxOption
 import { CheckIcon, ChevronDownIcon, MagnifyingGlassIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { imgUrl, searchMulti } from '../lib/tmdb'
+import { originState } from '../lib/navigation'
 
 export default function Search() {
   const [query, setQuery] = useState('')
@@ -11,6 +12,7 @@ export default function Search() {
   const [searching, setSearching] = useState(false)
   const [selected, setSelected] = useState(null)
   const navigate = useNavigate()
+  const location = useLocation()
 
   useEffect(() => {
     const term = query.trim()
@@ -35,7 +37,10 @@ export default function Search() {
   const handleSelect = (item) => {
     if (!item) return
     setSelected(item)
-    navigate(item.media_type === 'movie' ? `/streamingmovie/${item.id}` : `/watchtv/${item.id}`)
+    navigate(
+      item.media_type === 'movie' ? `/streamingmovie/${item.id}` : `/watchtv/${item.id}`,
+      { state: originState(location.pathname) },
+    )
   }
 
   const getLabel = (item) => item?.title ?? item?.name ?? ''
@@ -56,12 +61,8 @@ export default function Search() {
           onChange={(event) => {
             const value = event.target.value
             setQuery(value)
-            if (!value.trim()) {
-              setResults([])
-              setSearching(false)
-            } else {
-              setSearching(true)
-            }
+            setResults([])
+            setSearching(value.trim() !== '')
           }}
           placeholder="Search"
         />

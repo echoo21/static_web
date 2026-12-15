@@ -53,7 +53,7 @@ function Home() {
               </p>
               {featuredMovie.overview && <p className="home-feature-overview motion-rise" style={{ "--i": 2 }}>{featuredMovie.overview}</p>}
               <div className="home-feature-actions motion-rise" style={{ "--i": 3 }}>
-                <Link to={`/streamingmovie/${featuredMovie.id}`} className="catalog-button-primary motion-sheen">
+                <Link to={`/streamingmovie/${featuredMovie.id}`} state={{ from: "/" }} className="catalog-button-primary motion-sheen">
                   View title <ArrowRightIcon className="w-4 h-4" />
                 </Link>
               </div>

@@ -1,4 +1,4 @@
-import useFetch from "../hooks/useFetch"
+import { useFetchState } from "../hooks/useFetch"
 import ScrollSection from "./ScrollSection"
 import TitleCard from "./titlecard"
 
@@ -16,9 +16,9 @@ export function Shelf({ title, data, mediaType, loading = false, error = false, 
   )
 }
 
-function FeedShelf(props) {
-  const data = useFetch(props.feed)
-  return <Shelf {...props} data={data} />
+function FeedShelf({ feed, ...props }) {
+  const { data, status } = useFetchState(feed)
+  return <Shelf {...props} data={data} loading={status === "loading"} error={status === "error"} />
 }
 
 export default function CatalogPage({ title, description, shelves }) {

@@ -15,7 +15,8 @@ export default function ScrollSection({ title, children, loading = false, error 
   const ref = useRef(null)
 
   const scroll = useCallback((dir) => {
-    ref.current?.scrollBy({ left: dir === "left" ? -480 : 480, behavior: "smooth" })
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ref.current?.scrollBy({ left: dir === "left" ? -480 : 480, behavior: reduced ? "auto" : "smooth" })
   }, [])
 
   const items = Children.map(children, (child, index) => (
@@ -40,7 +41,7 @@ export default function ScrollSection({ title, children, loading = false, error 
           </div>
         )}
       </div>
-      <div ref={ref} className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide" style={{ scrollBehavior: "smooth", WebkitOverflowScrolling: "touch" }} aria-busy={loading}>
+      <div ref={ref} className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide" style={{ WebkitOverflowScrolling: "touch" }} aria-busy={loading}>
         {loading || error ? Array.from({ length: skeletonCount }, (_, index) => <SkeletonCard key={index} />) : items}
       </div>
       {error && <p className="catalog-muted mt-2 text-sm">This shelf couldn&apos;t load. Try refreshing the page.</p>}

@@ -1,16 +1,18 @@
 import { memo } from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { StarIcon } from "@heroicons/react/20/solid"
 import { imgUrl } from "../lib/tmdb"
+import { originState } from "../lib/navigation"
 
 function TitleCard({ item, mediaType }) {
+  const location = useLocation()
   const isMovie = mediaType === "movie"
   const title = isMovie ? item.title : item.name
   const date = isMovie ? item.release_date : item.first_air_date
   const to = `${isMovie ? "/streamingmovie" : "/watchtv"}/${item.id}`
 
   return (
-    <Link to={to} className="catalog-card block text-[var(--text)]">
+    <Link to={to} state={originState(location.pathname)} className="catalog-card block text-[var(--text)]">
       <div className="catalog-card-inner">
         <div className="catalog-poster-frame">
           <img

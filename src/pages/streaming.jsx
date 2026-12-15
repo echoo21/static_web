@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useLocation, useParams } from "react-router-dom"
 import { ArrowLeftIcon } from "@heroicons/react/24/outline"
 import { fetchDramaDetail, fetchMovieDetail, imgUrl } from "../lib/tmdb"
+import { resolveBackPath } from "../lib/navigation"
 
 const SOURCES = [
   {
@@ -81,7 +82,7 @@ function StreamingPage() {
       ? { label: "Status", value: data.status }
       : { label: "Episodes", value: data.number_of_episodes },
   ]
-  const backPath = isMovie ? "/movie" : "/anime"
+  const backPath = resolveBackPath(location.state?.from, isMovie, data.genres)
   const activeSourceItem = SOURCES[activeSource]
   const playerSrc = isMovie ? activeSourceItem.movie(id) : activeSourceItem.tv(id, season, episode)
 
