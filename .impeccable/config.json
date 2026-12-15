@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-12-14T11:54:42.348Z",
+        "reason": "The user selected the Variable Type Specimen direction, whose recorded surface contract specifies Roboto Flex as the interactive specimen face."
+      }
+    ]
+  }
+}

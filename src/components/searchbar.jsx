@@ -1,101 +1,113 @@
 import { Combobox, ComboboxButton, ComboboxInput, ComboboxOption, ComboboxOptions } from '@headlessui/react'
 import { CheckIcon, ChevronDownIcon, MagnifyingGlassIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import axios from 'axios'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { imgUrl, searchMulti } from '../lib/tmdb'
+import { originState } from '../lib/navigation'
 
-export default function Search({ type = 'movie', isAnime = false }) {
+export default function Search() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
+  const [searching, setSearching] = useState(false)
   const [selected, setSelected] = useState(null)
   const navigate = useNavigate()
-
-  const isTV = type === 'tv'
+  const location = useLocation()
 
   useEffect(() => {
-    if (query.trim() === '') return
+    const term = query.trim()
+    if (!term) return
 
+    const controller = new AbortController()
     const timeout = setTimeout(async () => {
-      try {
-        const endpoint = isTV ? 'search/tv' : 'search/movie'
-        const res = await axios.get(`https://api.themoviedb.org/3/${endpoint}`, {
-          headers: { Authorization: `Bearer ${import.meta.env.VITE_API_TOKEN}` },
-          params: { query }
-        })
-        setResults(res.data.results.slice(0, 6))
-      } catch (err) {
-        console.error(err)
-      }
-    }, 400)
+      const found = await searchMulti(term, controller.signal)
+      if (controller.signal.aborted) return
+      setResults(found
+        .filter((item) => item.media_type === 'movie' || item.media_type === 'tv')
+        .slice(0, 8))
+      setSearching(false)
+    }, 350)
 
-    return () => clearTimeout(timeout)
+    return () => {
+      controller.abort()
+      clearTimeout(timeout)
+    }
   }, [query])
 
   const handleSelect = (item) => {
     if (!item) return
     setSelected(item)
-    navigate(isTV ? `/watchtv/${item.id}` : `/streamingmovie/${item.id}`)
+    navigate(
+      item.media_type === 'movie' ? `/streamingmovie/${item.id}` : `/watchtv/${item.id}`,
+      { state: originState(location.pathname) },
+    )
   }
 
   const getLabel = (item) => item?.title ?? item?.name ?? ''
 
   return (
-    <div className="w-full sm:w-64">
-      <Combobox value={selected} onChange={handleSelect}>
-        <div className="relative">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-            <MagnifyingGlassIcon className="size-4 text-gray-400" />
-          </div>
-          <ComboboxInput
-            className={clsx(
-              'w-full rounded-full border border-white/20 backdrop-blur-lg bg-white/10 py-1.5 pr-8 pl-9 text-sm/6 text-white',
-              'focus:outline-none data-[focus]:outline-2 data-[focus]:-outline-offset-2 data-[focus]:outline-white/25 hover:border-white/30 hover:bg-white/15 transition-all duration-300'
-            )}
-            displayValue={getLabel}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={isAnime ? 'Search anime...' : isTV ? 'Search dramas...' : 'Search movies...'}
-          />
-          <ComboboxButton className="group absolute inset-y-0 right-0 px-2.5">
-            <ChevronDownIcon className="size-4 fill-white/60 group-data-[hover]:fill-white" />
-          </ComboboxButton>
+    <Combobox value={selected} onChange={handleSelect}>
+      <div className="relative">
+        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
+          <MagnifyingGlassIcon className="size-4 text-[var(--muted)]" />
         </div>
-
-        <ComboboxOptions
-          anchor="bottom start"
-          transition
+        <ComboboxInput
+          aria-label="Search movies, series and anime"
           className={clsx(
-            'w-[var(--input-width)] rounded-xl border border-white/20 backdrop-blur-xl bg-white/10 p-1 [--anchor-gap:4px] empty:invisible',
-            'transition duration-100 ease-in data-[leave]:data-[closed]:opacity-0 z-50'
+            'w-full py-2 pr-10 pl-10 text-sm text-[var(--text)]',
+            'focus:outline-none'
           )}
-        >
-          {results.length === 0 && query !== '' && (
-            <div className="px-3 py-2 text-sm text-zinc-500">No results for "{query}"</div>
-          )}
-          {results.map((item) => (
-            <ComboboxOption
-              key={item.id}
-              value={item}
-              className="group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 select-none data-[focus]:bg-white/10"
-            >
-              <img
-                src={item.poster_path
-                  ? `https://image.tmdb.org/t/p/w92${item.poster_path}`
-                  : 'https://placehold.co/40x60?text=N/A'
-                }
-                className="w-8 h-12 object-cover rounded opacity-90"
-              />
-              <div className="flex-1 min-w-0">
-                <div className="text-sm text-white truncate">{getLabel(item)}</div>
-                <div className="text-xs text-white/50">
-                  {(item.release_date ?? item.first_air_date)?.slice(0, 4)}
-                </div>
+          displayValue={getLabel}
+          onChange={(event) => {
+            const value = event.target.value
+            setQuery(value)
+            setResults([])
+            setSearching(value.trim() !== '')
+          }}
+          placeholder="Search"
+        />
+        <ComboboxButton aria-label="Open search suggestions" className="group absolute inset-y-0 right-0 px-3 max-[379px]:hidden">
+          <ChevronDownIcon className="size-4 fill-current text-[var(--muted)] group-data-[hover]:text-[var(--text)]" />
+        </ComboboxButton>
+      </div>
+
+      <ComboboxOptions
+        anchor="bottom start"
+        transition
+        className={clsx(
+          'catalog-search-listbox w-[var(--input-width)] p-1.5 [--anchor-gap:6px] empty:invisible origin-top',
+          'transition duration-150 ease-out data-[closed]:scale-[.97] data-[closed]:-translate-y-1 data-[closed]:opacity-0 z-50'
+        )}
+      >
+        {results.length === 0 && query.trim() !== '' && (
+          <div className="px-3 py-2 text-sm catalog-muted" role="status">
+            {searching ? 'Searching…' : `No results for “${query.trim()}”`}
+          </div>
+        )}
+        {results.map((item) => (
+          <ComboboxOption
+            key={`${item.media_type}-${item.id}`}
+            value={item}
+            className="catalog-search-option group flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 select-none"
+          >
+            <img
+              src={imgUrl(item.poster_path, 'w92')}
+              alt=""
+              width="32"
+              height="48"
+              className="w-8 h-12 object-cover rounded-md"
+            />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm text-[var(--text)] truncate">{getLabel(item)}</div>
+              <div className="text-xs catalog-muted">
+                {item.media_type === 'movie' ? 'Movie' : 'Series'}
+                {(item.release_date ?? item.first_air_date)?.slice(0, 4) ? ` · ${(item.release_date ?? item.first_air_date).slice(0, 4)}` : ''}
               </div>
-              <CheckIcon className="invisible size-4 fill-white group-data-[selected]:visible shrink-0" />
-            </ComboboxOption>
-          ))}
-        </ComboboxOptions>
-      </Combobox>
-    </div>
+            </div>
+            <CheckIcon className="hidden size-4 fill-[var(--accent)] group-data-[selected]:block shrink-0" />
+          </ComboboxOption>
+        ))}
+      </ComboboxOptions>
+    </Combobox>
   )
 }

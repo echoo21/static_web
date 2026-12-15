@@ -1,19 +1,30 @@
 import { useEffect, useState } from "react"
 
-function useFetch(fetchFn, deps = []) {
-  const [data, setData] = useState([])
+// Same data contract as before, plus an explicit loading/ready/error status so
+// screens can hold a stable, honest layout while TMDB responds.
+export function useFetchState(fetchFn) {
+  const [state, setState] = useState({ data: [], status: "loading" })
 
   useEffect(() => {
     let cancelled = false
-    fetchFn().then(r => {
-      if (!cancelled && r) {
-        // TMDB list endpoints return { results: [...] }, detail endpoints return the object directly
-        setData(r.results ?? r)
-      }
-    })
+    fetchFn()
+      .then((result) => {
+        if (cancelled) return
+        setState(result
+          ? { data: result.results ?? result, status: "ready" }
+          : { data: [], status: "error" })
+      })
+      .catch(() => {
+        if (!cancelled) setState({ data: [], status: "error" })
+      })
     return () => { cancelled = true }
-  }, deps)
+  }, [fetchFn])
 
+  return state
+}
+
+function useFetch(fetchFn) {
+  const { data } = useFetchState(fetchFn)
   return data
 }
 

@@ -1,101 +1,63 @@
 import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/react'
 import { Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline'
-import { NavLink, Link, useLocation } from 'react-router-dom'
+import { NavLink, Link } from 'react-router-dom'
+import clsx from 'clsx'
 import Search from './searchbar'
 import logo from "../assets/logo.png"
 
 const navigation = [
-  { name: 'Movie', href: '/movie' },
-  { name: 'Film / Drama', href: '/drama' },
+  { name: 'Discover', href: '/', end: true },
+  { name: 'Movies', href: '/movie' },
+  { name: 'Drama & film', href: '/drama' },
   { name: 'Anime', href: '/anime' },
 ]
 
-function classNames(...classes) {
-  return classes.filter(Boolean).join(' ')
-}
+const desktopLinkClass = ({ isActive }) => clsx(
+  'nav-link py-2 text-sm transition-colors',
+  isActive ? 'text-[var(--accent)] font-semibold' : 'text-[var(--muted)] hover:text-[var(--text)]',
+)
+
+const mobileLinkClass = ({ isActive }) => clsx(
+  'text-left px-4 py-2.5 text-sm rounded-full',
+  isActive ? 'bg-white/12 text-[var(--accent)] font-semibold' : 'text-[var(--muted)]',
+)
 
 export default function Navbar() {
-  const location = useLocation()
-  const isTvPath = location.pathname.startsWith('/drama') || location.pathname.startsWith('/anime')
-  const searchType = isTvPath ? 'tv' : 'movie'
   return (
-    <Disclosure as="nav" className="sticky top-0 z-50 w-full">
+    <Disclosure as="nav" className="glass-nav sticky top-0 z-50 w-full">
       {({ open }) => (
         <>
-          {/* Glassmorphism bar */}
-          <div className="relative border-b border-white/10 bg-zinc-950/80 backdrop-blur-xl">
-            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-              <div className="flex h-16 items-center justify-between gap-8">
+          <div className="page-shell page-gutter">
+            <div className="flex sm:grid sm:grid-cols-[1fr_auto_1fr] min-h-[76px] items-center gap-4">
+              <Link to="/" className="shrink-0 sm:justify-self-start" aria-label="CineVault home">
+                <img src={logo} alt="CineVault" className="h-9 w-auto" />
+              </Link>
 
-                {/* Logo */}
-                <Link to="/" className="shrink-0">
-                  <img
-                    src={logo}
-                    alt="logo"
-                    className="h-8 w-auto transition-opacity duration-200 hover:opacity-75"
-                  />
-                </Link>
+              <div className="hidden sm:flex items-center gap-7 sm:justify-self-center">
+                {navigation.map((item) => (
+                  <NavLink key={item.name} to={item.href} end={item.end} className={desktopLinkClass}>
+                    {item.name}
+                  </NavLink>
+                ))}
+              </div>
 
-                {/* Desktop nav links */}
-                <div className="hidden sm:flex items-center gap-1">
-                  {navigation.map((item) => (
-                    <NavLink
-                      key={item.name}
-                      to={item.href}
-                      className={({ isActive }) =>
-                        classNames(
-                          isActive
-                            ? 'text-white bg-white/10 border border-white/15'
-                            : 'text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent',
-                          'rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200'
-                        )
-                      }
-                    >
-                      {item.name}
-                    </NavLink>
-                  ))}
+              <div className="flex items-center gap-2 ml-auto sm:ml-0 sm:justify-self-end w-full sm:w-auto">
+                <div className="catalog-search relative w-full sm:w-64">
+                  <Search />
                 </div>
-
-                {/* Right side — search + mobile button */}
-                <div className="flex items-center gap-3 ml-auto w-full sm:w-auto">
-                  <Search type={searchType} isAnime={location.pathname.startsWith('/anime')} />
-
-                  {/* Mobile menu button */}
-                  <div className="sm:hidden">
-                    <DisclosureButton className="inline-flex items-center justify-center rounded-lg p-2 text-zinc-400 hover:text-white hover:bg-white/10 border border-white/10 transition-all duration-200">
-                      {open ? (
-                        <XMarkIcon className="h-5 w-5" aria-hidden="true" />
-                      ) : (
-                        <Bars3Icon className="h-5 w-5" aria-hidden="true" />
-                      )}
-                    </DisclosureButton>
-                  </div>
+                <div className="sm:hidden">
+                  <DisclosureButton aria-label={open ? 'Close navigation' : 'Open navigation'} className="inline-flex w-11 h-11 items-center justify-center text-[var(--text)] border border-white/15 rounded-full bg-white/5">
+                    {open ? <XMarkIcon className="h-5 w-5" aria-hidden="true" /> : <Bars3Icon className="h-5 w-5" aria-hidden="true" />}
+                  </DisclosureButton>
                 </div>
-
               </div>
             </div>
-
-            {/* Subtle bottom accent line */}
-            <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
           </div>
 
-          {/* Mobile menu */}
-          <DisclosurePanel className="sm:hidden bg-zinc-950/95 backdrop-blur-xl border-b border-white/10">
-            <div className="px-4 py-3 space-y-1">
+          <DisclosurePanel transition className="sm:hidden origin-top border-t border-white/10 px-4 py-3 transition duration-200 ease-out data-[closed]:-translate-y-2 data-[closed]:opacity-0">
+            <div className="grid gap-1">
               {navigation.map((item) => (
-                <DisclosureButton
-                  key={item.name}
-                  as={NavLink}
-                  to={item.href}
-                  className={({ isActive }) =>
-                    classNames(
-                      isActive
-                        ? 'text-white bg-white/10 border-white/15'
-                        : 'text-zinc-400 hover:text-white hover:bg-white/5 border-transparent',
-                      'flex w-full rounded-lg px-4 py-2.5 text-sm font-medium border transition-all duration-200'
-                    )
-                  }
-                >
+                <DisclosureButton key={item.name} as={NavLink} end={item.end} to={item.href} className={mobileLinkClass}>
                   {item.name}
                 </DisclosureButton>
               ))}
